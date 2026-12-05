@@ -48,6 +48,7 @@ const { demoteCommand } = require('./commands/demote');
 const muteCommand = require('./commands/mute');
 const unmuteCommand = require('./commands/unmute');
 const stickerCommand = require('./commands/sticker');
+const soundStickerCommand = require('./commands/soundsticker');
 const isAdmin = require('./lib/isAdmin');
 const warnCommand = require('./commands/warn');
 const warningsCommand = require('./commands/warnings');
@@ -434,6 +435,10 @@ async function handleMessages(sock, messageUpdate, printLog) {
             case userMessage === '.help' || userMessage === '.menu' || userMessage === '.bot' || userMessage === '.list':
                 console.log(`✨ .menu/.help case matched, executing...`);
                 await helpCommand(sock, chatId, message);
+                commandExecuted = true;
+                break;
+            case userMessage === '.sa' || userMessage === '.soundsticker' || userMessage === '.stikeraudio':
+                await soundStickerCommand(sock, chatId, message);
                 commandExecuted = true;
                 break;
             case userMessage === '.sticker' || userMessage.startsWith('.sticker ') || userMessage === '.s' || userMessage.startsWith('.s '):

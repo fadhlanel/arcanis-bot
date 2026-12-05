@@ -12,14 +12,11 @@ const {
     convertVideoFileToAnimatedSticker,
     probeVideoStream
 } = require('../lib/stickerMedia');
+const soundStickerLib = require('../lib/soundSticker');
 const {
-    downloadVideoForSoundSticker,
-    sendVideoAsSoundSticker,
-    formatAudioStickerError
-} = require('../lib/soundSticker');
-const {
-    getAudioStickerSocket
-} = require('../lib/audioStickerSocket');
+    formatAudioStickerError,
+    formatDurationNote
+} = soundStickerLib;
 const {
     DEFAULT_SESSION_TTL_MS,
     PROMPT_MARKER,
@@ -79,7 +76,7 @@ function formatStickerErrorMessage(error) {
 
 /**
  * Validates a video buffer and sends it as a native WhatsApp sound sticker
- * using a dedicated whatsbibz socket.
+ * using the main Baileys socket (lib/soundSticker.js).
  * @param {object} sock
  * @param {string} chatId
  * @param {object} sourceMessage
@@ -102,61 +99,26 @@ async function sendAudioSticker(sock, chatId, sourceMessage, videoBufferOrPath, 
         return { ok: false, code: 'INVALID_VIDEO', message: '❌ Input video tidak valid.' };
     }
 
-    // Probe video from buffer (write temp file for ffprobe)
-    const probeFn = deps.probeVideoStream || probeVideoStream;
-    let probe;
-    const tmpDir = ensureTmpDir();
-    const probeTempPath = path.join(tmpDir, `probe_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.mp4`);
-    fs.writeFileSync(probeTempPath, videoBuffer);
+    // Probe, konversi, dan kirim dikerjakan satu pipeline di lib/soundSticker.js.
+    // Durasi audio dibatasi MAX_AUDIO_STICKER_DURATION_SEC (240 detik) dan dilaporkan jika dipotong.
+    const lib = deps.soundSticker || soundStickerLib;
     try {
-        probe = await probeFn(probeTempPath, { runBinary: deps.runBinary });
-    } catch (err) {
-        try { fs.unlinkSync(probeTempPath); } catch {}
-        return { ok: false, code: err.code || 'INVALID_VIDEO', message: formatStickerErrorMessage(err) };
-    }
-    try { fs.unlinkSync(probeTempPath); } catch {}
-
-    if (!probe.valid || !probe.hasVideo) {
-        return {
-            ok: false,
-            code: 'INVALID_VIDEO',
-            message: '❌ Video tidak valid atau rusak sehingga tidak dapat diproses.'
-        };
-    }
-    if (!probe.hasAudio) {
-        return {
-            ok: false,
-            code: 'NO_AUDIO',
-            message: '❌ Video ini tidak memiliki audio stream, jadi tidak bisa dibuat menjadi Audio Sticker. Pilih *Sticker Tanpa Audio*.'
-        };
-    }
-    // Durasi >5 detik tidak ditolak: library whatsbibz memotong otomatis 5 detik pertama
-    // (SOUND_STICKER_MAX_SECONDS = 5), sama seperti implementasi referensi.
-
-    // 1. Obtain dedicated whatsbibz socket for audio sticker
-    let audioSock;
-    try {
-        const getSocket = deps.getAudioStickerSocket || getAudioStickerSocket;
-        audioSock = await getSocket();
-    } catch (err) {
-        if (err.code === 'AUDIO_SOCKET_QR_PENDING') {
-            return {
-                ok: false,
-                code: 'AUDIO_SOCKET_QR_PENDING',
-                message: '❌ Socket Audio Sticker belum siap. Silakan scan QR yang muncul di log bot, lalu coba lagi.'
-            };
+        const result = await lib.sendSoundStickerFromVideo(sock, chatId, videoBuffer, {
+            quoted: sourceMessage,
+            runBinary: deps.runBinary
+        });
+        const note = formatDurationNote(result.info);
+        if (note) {
+            await sock.sendMessage(chatId, { text: note }, { quoted: sourceMessage }).catch(() => {});
         }
-        return { ok: false, code: err.code || 'AUDIO_SOCKET_ERROR', message: formatStickerErrorMessage(err) };
+        return { ok: true, info: result.info };
+    } catch (err) {
+        return {
+            ok: false,
+            code: err.code || 'AUDIO_STICKER_FAILED',
+            message: formatAudioStickerError(err)
+        };
     }
-
-    // 2. Send audio sticker via dedicated socket using our buffer (bypass library download)
-    const audio = deps.soundSticker || { sendVideoAsSoundSticker };
-    await audio.sendVideoAsSoundSticker(audioSock, chatId, videoBuffer, {
-        quoted: sourceMessage,
-        startSeconds: 0,
-        timeoutMs: deps.convertTimeoutMs
-    });
-    return { ok: true };
 }
 
 /**
@@ -258,8 +220,14 @@ async function stickerCommand(sock, chatId, message, deps = {}) {
             return;
         }
 
+        // Video/gambar hasil balasan sering tanpa url dan directPath: minta alamat baru dulu.
+        let downloadTarget = targetMessage;
+        if (!mediaMessage.url && !mediaMessage.directPath && typeof sock.updateMediaMessage === 'function') {
+            downloadTarget = await sock.updateMediaMessage(targetMessage);
+        }
+
         const downloadFn = deps.downloadMediaMessage || downloadMediaMessage;
-        const mediaBuffer = await downloadFn(targetMessage, 'buffer', {}, {
+        const mediaBuffer = await downloadFn(downloadTarget, 'buffer', {}, {
             logger: undefined,
             reuploadRequest: sock.updateMediaMessage
         });
@@ -421,7 +389,7 @@ async function handleStickerCallback(sock, chatId, message, deps = {}) {
             return true;
         }
 
-        // Native Audio Sticker via @xbibzlibrary/whatsbibz
+        // Native Audio Sticker via Baileys (lib/soundSticker.js)
         const audioResult = await sendAudioSticker(
             sock,
             chatId,

@@ -20,12 +20,13 @@ const { handleMessages, handleGroupParticipantUpdate, handleStatus } = require('
 const PhoneNumber = require('awesome-phonenumber')
 const { imageToWebp, videoToWebp, writeExifImg, writeExifVid } = require('./lib/exif')
 const { smsg, isUrl, generateMessageTag, getBuffer, getSizeMedia, fetch, await, sleep, reSize } = require('./lib/myfunc')
-const { getAudioStickerSocket } = require('./lib/audioStickerSocket')
+const { getSoundStickerMessageForRetry } = require('./lib/soundSticker')
 const {
     default: makeWASocket,
     useMultiFileAuthState,
     DisconnectReason,
     fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     generateForwardMessageContent,
     prepareWAMessageMedia,
     generateWAMessageFromContent,
@@ -196,7 +197,12 @@ async function maybeSaveBotNumberEnv(number) {
 
 async function startXeonBotInc() {
     try {
-        let { version, isLatest } = await fetchLatestBaileysVersion()
+        let version
+        try {
+            ({ version } = await fetchLatestWaWebVersion({ timeout: 10000 }))
+        } catch {
+            ({ version } = await fetchLatestBaileysVersion())
+        }
         const { state, saveCreds } = await useMultiFileAuthState(`./session`)
         const msgRetryCounterCache = new NodeCache()
 
@@ -242,6 +248,9 @@ async function startXeonBotInc() {
             generateHighQualityLinkPreview: true,
             syncFullHistory: false,
             getMessage: async (key) => {
+                // Audio Sticker terkirim: retry receipt harus membawa audio (lib/soundSticker.js)
+                const soundStickerMsg = getSoundStickerMessageForRetry(key)
+                if (soundStickerMsg) return soundStickerMsg
                 let jid = jidNormalizedUser(key.remoteJid)
                 let msg = await store.loadMessage(jid, key.id)
                 return msg?.message || ""
@@ -475,12 +484,6 @@ async function startXeonBotInc() {
     XeonBotInc.ev.on('messages.reaction', async (status) => {
         await handleStatus(XeonBotInc, status);
     });
-
-    // Audio Sticker memakai socket whatsbibz terpisah. Start lebih awal agar QR tampil di log
-    // tanpa menunggu ada perintah .s 2 (sesi tersimpan di session-audio-sticker/).
-    getAudioStickerSocket().catch(err => {
-        console.log(chalk.yellow(`[Audio Sticker] ${err.message}`))
-    })
 
     return XeonBotInc
     } catch (error) {

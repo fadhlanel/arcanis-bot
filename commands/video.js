@@ -195,7 +195,15 @@ async function videoCommand(sock, chatId, message) {
                 log('youtube', 'SEND_ATTEMPT', `attempt=${attempt} url=${vidUrl.slice(0, 80)}`);
                 const vidBuffer = await downloadBuffer(vidUrl, { platform: 'youtube', timeout: 120000, expectedType: 'video', referer: 'https://www.youtube.com/' });
                 let finalBuffer = vidBuffer.buffer;
-                try { finalBuffer = await toVideo(finalBuffer, 'mp4'); } catch (convErr) { console.log(`[VIDEO] toVideo failed, kirim raw: ${convErr.message}`); }
+                const convStart = Date.now();
+                log('youtube', 'CONVERT', `start size=${(finalBuffer.length / 1024 / 1024).toFixed(2)}MB`);
+                try {
+                    finalBuffer = await toVideo(finalBuffer, 'mp4');
+                    log('youtube', 'CONVERT', `status=success size=${(finalBuffer.length / 1024 / 1024).toFixed(2)}MB duration=${Date.now() - convStart}ms`);
+                } catch (convErr) {
+                    log('youtube', 'CONVERT', `status=failed duration=${Date.now() - convStart}ms error=${convErr.message}`);
+                    console.log(`[VIDEO] toVideo failed, kirim raw: ${convErr.message}`);
+                }
                 await sock.sendMessage(chatId, {
                     video: finalBuffer,
                     mimetype: 'video/mp4',

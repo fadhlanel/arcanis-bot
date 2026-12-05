@@ -2,14 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { findMissingModules, isInstalled } = require('../lib/dependencyCheck');
 
-test('whatsbibz ESM-only terdeteksi terpasang walau require.resolve gagal', async () => {
-    assert.throws(
-        () => require.resolve('@xbibzlibrary/whatsbibz'),
-        { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' }
-    );
-    assert.equal(isInstalled('@xbibzlibrary/whatsbibz'), true);
-});
-
 test('tidak ada dependency inti yang dilaporkan hilang', async () => {
     assert.deepEqual(await findMissingModules(), []);
 });

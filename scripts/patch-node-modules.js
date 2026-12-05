@@ -86,14 +86,7 @@ function patchFile(filePath, oldStr, newStr, description) {
 
 console.log('[patch] Applying persistent patches...');
 
-// 1. @xbibzlibrary/whatsbibz: FPS 12 -> 24 in sound-sticker.js
-patchFile(
-    'node_modules/@xbibzlibrary/whatsbibz/lib/Utils/sound-sticker.js',
-    'for (const [fps, quality] of [[12, 70], [12, 55], [10, 42], [8, 30], [6, 20]]) {',
-    'for (const [fps, quality] of [[24, 70], [24, 55], [10, 42], [8, 30], [6, 20]]) {',
-    'whatsbibz FPS 12->24'
-);
-
+// Patch @whiskeysockets/baileys (WAProto audioStickerMessage).
 // 2. @whiskeysockets/baileys: Add audioStickerMessage field 134 to WAProto
 // 2a. WAProto.proto
 patchFile(

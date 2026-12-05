@@ -149,20 +149,15 @@ function makeFakeBinaryRunner({ hasVideo = true, hasAudio = true, duration = 3.5
     return { runner, calls };
 }
 
-function createMockSoundSticker({ downloadImpl, sendImpl } = {}) {
-    const calls = { download: [], send: [] };
+function createMockSoundSticker({ sendImpl } = {}) {
+    const calls = { send: [] };
     return {
         calls,
-        async downloadVideoForSoundSticker(message, options) {
-            calls.download.push({ message, options });
-            if (downloadImpl) return downloadImpl(message, options);
-            return MINIMAL_MP4;
-        },
-        async sendVideoAsSoundSticker(sock, jid, video, options) {
+        async sendSoundStickerFromVideo(sock, jid, video, options) {
             calls.send.push({ sock, jid, video, options });
             if (sendImpl) return sendImpl(sock, jid, video, options);
-            sock.relayedMessages.push({ chatId: jid, message: { audioStickerMessage: {} }, options });
-            return { key: { id: `SS_${calls.send.length}` } };
+            sock.relayedMessages.push({ chatId: jid, message: { stickerMessage: {} }, options });
+            return { messageId: `SS_${calls.send.length}`, info: { durationSec: 5, truncated: false, durationUnknown: false } };
         }
     };
 }
@@ -252,35 +247,31 @@ test('4. Video dengan audio -> pilihan Tanpa Audio menghasilkan animated sticker
 test('5. Video <=5 detik -> Audio Sticker valid diproses oleh library', async () => {
     const { sock, videoMsg, promptId, runner } = await setupVideoChoice({ hasAudio: true, duration: 5 });
     const sound = createMockSoundSticker();
-    const audioSock = createMockAudioSocket();
 
     const cbMsg = createTextReply({ chatId: videoMsg.key.remoteJid, senderId: videoMsg.key.participant, text: '2', stanzaId: promptId });
     await stickerCommand.handleStickerCallback(sock, videoMsg.key.remoteJid, cbMsg, {
         runBinary: runner,
-        soundSticker: sound,
-        getAudioStickerSocket: async () => audioSock
+        soundSticker: sound
     });
 
     assert.equal(sound.calls.send.length, 1);
     assert.ok(sound.calls.send[0].video.length > 0);
-    assert.equal(audioSock.relayedMessages.length, 1);
+    assert.equal(sock.relayedMessages.length, 1);
 });
 
 test('6. Video >5 detik -> tetap diproses library dan dipotong otomatis', async () => {
     const { sock, videoMsg, promptId, runner } = await setupVideoChoice({ hasAudio: true, duration: 6 });
     const sound = createMockSoundSticker();
-    const audioSock = createMockAudioSocket();
 
     const cbMsg = createTextReply({ chatId: videoMsg.key.remoteJid, senderId: videoMsg.key.participant, text: '2', stanzaId: promptId });
     await stickerCommand.handleStickerCallback(sock, videoMsg.key.remoteJid, cbMsg, {
         runBinary: runner,
-        soundSticker: sound,
-        getAudioStickerSocket: async () => audioSock
+        soundSticker: sound
     });
 
     assert.equal(sound.calls.send.length, 1);
-    assert.equal(sound.calls.send[0].options.startSeconds, 0);
-    assert.equal(audioSock.relayedMessages.length, 1);
+    assert.ok(sound.calls.send[0].options.quoted);
+    assert.equal(sock.relayedMessages.length, 1);
 });
 
 test('7. Pilihan diklik berulang kali -> tidak terjadi pemrosesan ganda', async () => {
@@ -396,55 +387,45 @@ test('9. Error handling: file besar, format invalid, timeout, download gagal, da
     assert.ok(failingSock.sentMessages.some(m => /gagal dikirim/i.test(m.content.text || '')));
 });
 
-test('10. sendVideoAsSoundSticker menerima video buffer dan opsi startSeconds: 0', async () => {
+test('10. Pipeline Audio Sticker menerima video buffer dan quoted pesan', async () => {
     const { sock, videoMsg, promptId, runner } = await setupVideoChoice({ hasAudio: true, duration: 4 });
     const sound = createMockSoundSticker();
-    const audioSock = createMockAudioSocket();
 
     const cbMsg = createTextReply({ chatId: videoMsg.key.remoteJid, senderId: videoMsg.key.participant, text: '2', stanzaId: promptId });
     await stickerCommand.handleStickerCallback(sock, videoMsg.key.remoteJid, cbMsg, {
         runBinary: runner,
-        soundSticker: sound,
-        getAudioStickerSocket: async () => audioSock
+        soundSticker: sound
     });
 
     assert.equal(sound.calls.send.length, 1);
-    assert.equal(sound.calls.send[0].options.startSeconds, 0);
+    assert.ok(sound.calls.send[0].options.quoted);
     assert.ok(Buffer.isBuffer(sound.calls.send[0].video));
 });
 
-test('11. sendVideoAsSoundSticker dipanggil dengan video buffer dan quoted pesan asli', async () => {
+test('11. Pipeline Audio Sticker dipanggil dengan video buffer dan quoted pesan asli', async () => {
     const { sock, videoMsg, promptId, runner } = await setupVideoChoice({ hasAudio: true, duration: 4 });
     const sound = createMockSoundSticker();
-    const audioSock = createMockAudioSocket();
 
     const cbMsg = createTextReply({ chatId: videoMsg.key.remoteJid, senderId: videoMsg.key.participant, text: '2', stanzaId: promptId });
     await stickerCommand.handleStickerCallback(sock, videoMsg.key.remoteJid, cbMsg, {
         runBinary: runner,
-        soundSticker: sound,
-        getAudioStickerSocket: async () => audioSock
+        soundSticker: sound
     });
 
     assert.equal(sound.calls.send.length, 1);
     assert.equal(sound.calls.send[0].jid, videoMsg.key.remoteJid);
     assert.ok(Buffer.isBuffer(sound.calls.send[0].video));
     assert.equal(sound.calls.send[0].options.quoted.key.id, videoMsg.key.id);
-    assert.equal(audioSock.relayedMessages.length, 1);
+    assert.equal(sock.relayedMessages.length, 1);
 });
 
-test('12. Patch FPS sound-sticker library 12 -> 24 hanya mengubah konfigurasi FPS', () => {
-    const lib = fs.readFileSync('node_modules/@xbibzlibrary/whatsbibz/lib/Utils/sound-sticker.js', 'utf8');
-    assert.match(lib, /for \(const \[fps, quality\] of \[\[24, 70\], \[24, 55\], \[10, 42\], \[8, 30\], \[6, 20\]\]\)/);
-    assert.doesNotMatch(lib, /for \(const \[fps, quality\] of \[\[12, 70\], \[12, 55\]/);
-    assert.match(lib, /buffer\.toString\('ascii', 8, 12\)/);
-});
 
-test('13. Patch persist: script postinstall mengandung patch FPS dan audioStickerMessage', () => {
+test('13. Patch persist: script postinstall mengandung patch audioStickerMessage, tanpa whatsbibz', () => {
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
     assert.match(pkg.scripts.postinstall, /patch-node-modules/);
 
     const patch = fs.readFileSync('scripts/patch-node-modules.js', 'utf8');
-    assert.match(patch, /\[24, 70\], \[24, 55\]/);
+    assert.doesNotMatch(patch, /whatsbibz/);
     assert.match(patch, /audioStickerMessage = 134/);
     assert.match(patch, /Message\.prototype\.audioStickerMessage/);
 
@@ -485,8 +466,8 @@ test('14. Fallback ffmpeg -i parsing & router main.js mengenali callback sticker
     });
 });
 
-test('15. Konstanta durasi Audio Sticker adalah 5 detik', () => {
-    assert.equal(MAX_AUDIO_STICKER_DURATION_SEC, 5);
+test('15. Konstanta durasi Audio Sticker adalah 240 detik', () => {
+    assert.equal(MAX_AUDIO_STICKER_DURATION_SEC, 240);
 });
 
 test('16. WAProto round-trip mempertahankan audioStickerMessage dan stickerMessage.audioMessage', async () => {
@@ -509,66 +490,35 @@ test('16. WAProto round-trip mempertahankan audioStickerMessage dan stickerMessa
     assert.equal(decoded.audioStickerMessage.message.stickerMessage.audioMessage.url, 'https://audio.example');
 });
 
-// ===== Audio Socket Tests =====
+// ===== Audio Sticker (pipeline Baileys, lib/soundSticker.js) =====
 
-function createMockAudioSocket() {
-    const relayedMessages = [];
-    return {
-        user: { id: '628000000000:1@s.whatsapp.net', lid: '123456789@lid' },
-        getMediaHost: () => 'media.example.whatsapp.net',
-        relayedMessages,
-        authState: {
-            creds: {
-                me: { id: '628000000000@s.whatsapp.net', lid: '123456789@lid' }
-            }
-        }
-    };
-}
-
-test('17. Audio socket QR pending -> sendAudioSticker mengembalikan error informatif', async () => {
+test('17. Video tanpa audio -> sendAudioSticker menolak NO_AUDIO tanpa mengirim apa pun', async () => {
     const sock = createMockSock();
     const chatId = '628111111111@s.whatsapp.net';
-    const msg = {
-        key: { remoteJid: chatId, id: 'MSG_1', fromMe: false },
-        message: { conversation: '.sticker 2' }
-    };
-    const sound = createMockSoundSticker();
-    const qrError = Object.assign(new Error('QR belum discan'), { code: 'AUDIO_SOCKET_QR_PENDING' });
-    const mockGetSocket = async () => { throw qrError; };
+    const sourceMessage = { key: { remoteJid: chatId, id: 'MSG_1', fromMe: false }, message: { conversation: '.s 2' } };
+    const { runner } = makeFakeBinaryRunner({ hasAudio: false, duration: 3 });
 
-    const result = await stickerCommand.sendAudioSticker(sock, chatId, msg, MINIMAL_MP4, {
-        runBinary: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 }),
-        soundSticker: sound,
-        getAudioStickerSocket: mockGetSocket,
-        probeVideoStream: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 })
-    });
+    const result = await stickerCommand.sendAudioSticker(sock, chatId, sourceMessage, MINIMAL_MP4, { runBinary: runner });
 
     assert.equal(result.ok, false);
-    assert.equal(result.code, 'AUDIO_SOCKET_QR_PENDING');
-    assert.match(result.message, /QR.*log bot/);
-    assert.equal(sound.calls.send.length, 0);
+    assert.equal(result.code, 'NO_AUDIO');
+    assert.equal(sock.relayedMessages.length, 0);
 });
 
-test('18. Audio socket disconnected -> sendAudioSticker mengembalikan error', async () => {
+test('18. Probe gagal -> sendAudioSticker mengembalikan error, tanpa fallback sticker biasa', async () => {
     const sock = createMockSock();
     const chatId = '628111111111@s.whatsapp.net';
-    const msg = { key: { remoteJid: chatId, id: 'MSG_2', fromMe: false }, message: { conversation: '.sticker 2' } };
-    const sound = createMockSoundSticker();
-    const discError = Object.assign(new Error('Koneksi terputus'), { code: 'AUDIO_SOCKET_DISCONNECTED', statusCode: 428 });
-    const mockGetSocket = async () => { throw discError; };
+    const sourceMessage = { key: { remoteJid: chatId, id: 'MSG_2', fromMe: false }, message: { conversation: '.s 2' } };
+    const runner = async () => { throw new Error('ffprobe gagal'); };
 
-    const result = await stickerCommand.sendAudioSticker(sock, chatId, msg, MINIMAL_MP4, {
-        runBinary: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 }),
-        soundSticker: sound,
-        getAudioStickerSocket: mockGetSocket,
-        probeVideoStream: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 })
-    });
+    const result = await stickerCommand.sendAudioSticker(sock, chatId, sourceMessage, Buffer.from('bukan video'), { runBinary: runner });
 
     assert.equal(result.ok, false);
-    assert.equal(result.code, 'AUDIO_SOCKET_DISCONNECTED');
+    assert.equal(sock.relayedMessages.length, 0);
+    assert.equal(sock.sentMessages.filter(m => m.content.sticker).length, 0);
 });
 
-test('19. sendVideoAsSoundSticker dipanggil langsung dengan video buffer tanpa download ganda', async () => {
+test('19. sendAudioSticker meneruskan video buffer dan quoted ke pipeline tanpa download ganda', async () => {
     const sock = createMockSock();
     const chatId = '628111111111@s.whatsapp.net';
     const sourceMessage = {
@@ -576,38 +526,16 @@ test('19. sendVideoAsSoundSticker dipanggil langsung dengan video buffer tanpa d
         message: { conversation: '.s 2' }
     };
     const sound = createMockSoundSticker();
-    const audioSock = createMockAudioSocket();
-    const mockGetSocket = async () => audioSock;
 
     const result = await stickerCommand.sendAudioSticker(sock, chatId, sourceMessage, MINIMAL_MP4, {
-        runBinary: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 }),
-        soundSticker: sound,
-        getAudioStickerSocket: mockGetSocket,
-        probeVideoStream: async () => ({ valid: true, hasVideo: true, hasAudio: true, duration: 3 })
+        soundSticker: sound
     });
 
     assert.equal(result.ok, true);
     assert.equal(sound.calls.send.length, 1);
     assert.equal(sound.calls.send[0].jid, chatId);
     assert.ok(Buffer.isBuffer(sound.calls.send[0].video));
-});
-
-test('20. Video buffer rusak -> sendAudioSticker menolak sebelum socket', async () => {
-    const sock = createMockSock();
-    const chatId = '628111111111@s.whatsapp.net';
-    const sourceMessage = { key: { remoteJid: chatId, id: 'MSG_4' } };
-    let socketCalled = false;
-    const mockGetSocket = async () => { socketCalled = true; return createMockAudioSocket(); };
-
-    const result = await stickerCommand.sendAudioSticker(sock, chatId, sourceMessage, Buffer.from('bukan video'), {
-        runBinary: async () => ({ valid: false, hasVideo: false, hasAudio: false, duration: 0 }),
-        probeVideoStream: async () => ({ valid: false, hasVideo: false, hasAudio: false, duration: 0 }),
-        getAudioStickerSocket: mockGetSocket
-    });
-
-    assert.equal(result.ok, false);
-    assert.equal(result.code, 'INVALID_VIDEO');
-    assert.equal(socketCalled, false);
+    assert.equal(sound.calls.send[0].options.quoted.key.id, 'MSG_3');
 });
 
 test.after(() => {
