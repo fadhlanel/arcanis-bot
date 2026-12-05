@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero.png" alt="ARCANIS BOT — bot WhatsApp multi-device dengan kode pairing tetap ARCANISS" width="100%">
+<img src="assets/readme/hero.png" alt="ARCANIS BOT dengan Pairing: ARCANISS" width="100%">
 
 # ARCANIS BOT
 
