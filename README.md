@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero.png" alt="ARCANIS BOT with Pairing: ARCANISS" width="100%">
+<img src="assets/readme/hero-mono.png" alt="ARCANIS BOT with Pairing: ARCANISS" width="100%">
 
 # ARCANIS BOT
 
@@ -44,8 +44,8 @@ A peek at the terminal banner and pairing flow:
     <th width="43%">WhatsApp — <code>.menu</code></th>
   </tr>
   <tr>
-    <td><img src="assets/readme/preview-terminal.png" alt="ARCANIS BOT terminal banner with pairing code ARCANISS" width="100%"></td>
-    <td><img src="assets/readme/preview-menu.png" alt="WhatsApp chat with ARCANIS BOT menu after sending .menu" width="100%"></td>
+    <td><img src="assets/readme/preview-terminal-mono.png" alt="ARCANIS BOT terminal banner with pairing code ARCANISS" width="100%"></td>
+    <td><img src="assets/readme/preview-menu-mono.png" alt="WhatsApp chat with ARCANIS BOT menu after sending .menu" width="100%"></td>
   </tr>
 </table>
 

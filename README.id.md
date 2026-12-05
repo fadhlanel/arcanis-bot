@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero.png" alt="ARCANIS BOT dengan Pairing: ARCANISS" width="100%">
+<img src="assets/readme/hero-mono.png" alt="ARCANIS BOT dengan Pairing: ARCANISS" width="100%">
 
 # ARCANIS BOT
 
@@ -44,8 +44,8 @@ Sekilas banner terminal dan alur pairing:
     <th width="43%">WhatsApp — <code>.menu</code></th>
   </tr>
   <tr>
-    <td><img src="assets/readme/preview-terminal.png" alt="Banner terminal ARCANIS BOT dengan kode pairing ARCANISS" width="100%"></td>
-    <td><img src="assets/readme/preview-menu.png" alt="Chat WhatsApp menu ARCANIS BOT setelah mengirim .menu" width="100%"></td>
+    <td><img src="assets/readme/preview-terminal-mono.png" alt="Banner terminal ARCANIS BOT dengan kode pairing ARCANISS" width="100%"></td>
+    <td><img src="assets/readme/preview-menu-mono.png" alt="Chat WhatsApp menu ARCANIS BOT setelah mengirim .menu" width="100%"></td>
   </tr>
 </table>
 
