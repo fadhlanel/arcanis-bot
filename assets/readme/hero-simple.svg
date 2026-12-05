@@ -1,40 +1,23 @@
-<svg width="800" height="200" xmlns="http://www.w3.org/2000/svg" style="background-color: #000;">
-  <style>
-    text {
-      fill: #fff;
-      font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
-      font-weight: 300;
-      letter-spacing: -0.5px;
-    }
-    .logo {
-      font-size: 48px;
-      font-weight: 500;
-    }
-    .subtitle {
-      font-size: 20px;
-      fill: #bbb;
-    }
-    .pairing {
-      font-size: 22px;
-      fill: #0af;
-      letter-spacing: 4px;
-    }
-    .line {
-      stroke: #333;
-      stroke-width: 1;
-    }
-  </style>
-  <rect x="20" y="20" width="760" height="160" rx="8" stroke="#444" stroke-width="1" fill="none"/>
-  
-  <g transform="translate(40, 70)">
-    <text class="logo">ARCANIS BOT</text>
-    <text class="subtitle" y="35">WhatsApp multi‑device bot</text>
-    
-    <line x1="0" y1="80" x2="720" y2="80" class="line"/>
-    
-    <text y="120" class="subtitle">Pairing code:</text>
-    <text x="180" y="120" class="pairing">A R C A N I S S</text>
-    
-    <text x="540" y="120" class="subtitle">v3.0.0</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360">
+  <rect width="1280" height="360" fill="#ffffff"/>
+
+  <!-- Wordmark + mark as single lockup -->
+  <g transform="translate(80, 0)">
+    <text x="0" y="185" font-family="Georgia, 'Times New Roman', serif" font-size="72" fill="#111111">arcanis</text>
+    <text x="300" y="185" font-family="Georgia, 'Times New Roman', serif" font-size="72" fill="#111111">bot</text>
+
+    <!-- mark scaled 1.4x, positioned tight after "bot", heavier stroke -->
+    <g transform="translate(445, 134) scale(1.4)" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="18" cy="16" r="14"/>
+      <path d="M10,14 Q14,11 18,14"/>
+      <path d="M18,14 Q22,11 26,14"/>
+      <path d="M12,22 Q18,26 24,22"/>
+      <path d="M18,30 L18,40"/>
+      <path d="M18,40 Q8,34 4,42 Q14,48 18,40"/>
+      <path d="M18,40 Q28,34 32,42 Q22,48 18,40"/>
+    </g>
   </g>
+
+  <!-- tagline -->
+  <text x="80" y="220" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#222222" letter-spacing="3">WHATSAPP · MULTI-DEVICE · AUTOMATION</text>
 </svg>
